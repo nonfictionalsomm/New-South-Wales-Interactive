@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New South Wales Wine Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Sandstone & Shiraz -->
+    <!-- Application Structure Plan: The application uses a tab-based navigation structure to deconstruct the complex report into digestible, user-selectable themes (Overview, Zones, Grapes, etc.). This non-linear approach is superior to a long scroll for an advanced-study tool, as it allows users to directly access topics of interest. The core interactive element is the "The Zones" section, where selecting a Geographical Indication (GI) from a list dynamically updates both descriptive text (geology, topography) and a comparative climate chart. This focused interaction facilitates direct comparison between zones, which is a key goal of the source report analysis. The structure prioritizes user-driven exploration over passive reading. -->
+    <!-- Visualization & Content Choices: 
+    - Report Info: Hierarchical Classification -> Goal: Organize -> Viz/Presentation: Styled Nested HTML Lists -> Interaction: Static visual hierarchy -> Justification: Clearly and simply displays the legal structure of Australian wine law as it applies to NSW.
+    - Report Info: Climate Data (GDD, Precipitation) per Zone -> Goal: Compare -> Viz/Presentation: Bar Chart (Chart.js/Canvas) -> Interaction: User selects a zone from a button list to dynamically update the chart's dataset -> Justification: Provides an immediate, powerful visual comparison of the key climatic factors between different zones, which is central to understanding terroir.
+    - Report Info: 20-Year Vintage Data -> Goal: Inform/Change -> Viz/Presentation: Interactive HTML Table/Grid -> Interaction: Buttons to filter vintages by character (e.g., Hot/Dry, Cool/Wet) -> Justification: Allows users to analyze patterns over time and understand how different climatic conditions affect vintage quality.
+    - Report Info: Producer Tiers -> Goal: Inform/Organize -> Viz/Presentation: Tabbed content boxes -> Interaction: User clicks tabs for "Iconic," "Value," etc. -> Justification: A clean, space-efficient way to organize and present curated lists of producers.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            background-color: #FDFBF7;
+            font-family: 'Inter', sans-serif;
+        }
+        .nav-button {
+            transition: all 0.3s ease;
+        }
+        .nav-button.active {
+            background-color: #8C2D19;
+            color: #FFFFFF;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        .nav-button:not(.active):hover {
+            background-color: #EAE3D9;
+        }
+        .zone-button.active {
+            background-color: #A67B5B;
+            color: #FFFFFF;
+            border-color: #A67B5B;
+        }
+        .vintage-filter-button.active {
+            background-color: #A67B5B;
+            color: #FFFFFF;
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+    </style>
+     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+</head>
+<body class="text-gray-800">
+
+    <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-[#4B3F35]">New South Wales Wine Explorer</h1>
+            <p class="text-lg text-gray-600 mt-2">An Interactive Deep Dive into Australia's First Wine State</p>
+        </header>
+
+        <nav class="flex flex-wrap justify-center gap-2 sm:gap-4 mb-10">
+            <button data-tab="overview" class="nav-button active text-sm sm:text-base font-medium py-2 px-4 rounded-full shadow-sm">Overview</button>
+            <button data-tab="zones" class="nav-button text-sm sm:text-base font-medium py-2 px-4 rounded-full shadow-sm">The Zones</button>
+            <button data-tab="grapes" class="nav-button text-sm sm:text-base font-medium py-2 px-4 rounded-full shadow-sm">Grapes & Vineyards</button>
+            <button data-tab="winemaking" class="nav-button text-sm sm:text-base font-medium py-2 px-4 rounded-full shadow-sm">Winemaking</button>
+            <button data-tab="cuisine" class="nav-button text-sm sm:text-base font-medium py-2 px-4 rounded-full shadow-sm">Cuisine</button>
+            <button data-tab="vintages" class="nav-button text-sm sm:text-base font-medium py-2 px-4 rounded-full shadow-sm">Vintages & Producers</button>
+            <button data-tab="lexicon" class="nav-button text-sm sm:text-base font-medium py-2 px-4 rounded-full shadow-sm">Lexicon & Law</button>
+        </nav>
+
+        <main id="main-content">
+            <!-- Overview Section -->
+            <section id="overview" class="content-section active">
+                <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                    <h2 class="text-3xl font-bold mb-4 text-[#8C2D19]">Foundational Context</h2>
+                    <p class="mb-6 text-gray-700 leading-relaxed">
+                        This section provides a foundational overview of New South Wales (NSW), Australia's most populous state and the birthplace of its wine industry. We explore the historical events that shaped its viticultural identity, the establishment of its key wine regions, and the cultural landmarks that are intrinsically linked to its long winemaking heritage. Understanding this history is crucial to appreciating the diversity and quality of the wines produced here today.
+                    </p>
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Legal & Viticultural History</h3>
+                            <p class="mb-4 text-gray-600">Winegrowing in NSW dates back to the arrival of the First Fleet in 1788, with the first commercial vineyards established in the early 1820s by pioneers like James Busby and John Macarthur. The Hunter Valley was the first major region to gain prominence. The modern era of quality began in the 1960s and 70s with a focus on better site selection and winemaking technology. The official Geographical Indications (GI) system was established in the 1990s, legally defining the boundaries of Australia's wine zones and regions, providing consumer protection and regional identity.</p>
+                        </div>
+                        <div>
+                            <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Evolution of Quality</h3>
+                            <p class="mb-4 text-gray-600">The prestige of NSW wines is primarily producer and brand-based, epitomized by iconic Hunter Valley Semillon and Shiraz. Producers like Tyrrell's, Brokenwood, and Mount Pleasant established benchmarks for style and age-worthiness. Their single-vineyard bottlings, beginning in earnest in the mid-20th century, were pivotal in demonstrating the region's terroir potential. This producer-led model, focusing on specific sites and flagship wines, has defined the quality hierarchy and continues to drive the state's reputation for fine wine.</p>
+                        </div>
+                    </div>
+                     <div class="mt-8">
+                        <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Key Cultural Landmarks</h3>
+                        <div class="space-y-4">
+                            <div class="p-4 bg-stone-50 rounded-md">
+                                <h4 class="font-bold">Audrey Wilkinson Vineyard</h4>
+                                <p class="text-gray-600">One of the oldest wineries in the Hunter Valley, its original 19th-century homestead offers panoramic views and serves as a monument to the pioneering spirit of the region's founding families.</p>
+                            </div>
+                            <div class="p-4 bg-stone-50 rounded-md">
+                                <h4 class="font-bold">Wyndham Estate (Dalwood)</h4>
+                                <p class="text-gray-600">Established by George Wyndham in 1828, this site represents one of Australia's earliest commercial vineyards and is a testament to the perseverance required to establish viticulture in a new colony.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- The Zones Section -->
+            <section id="zones" class="content-section">
+                <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                    <h2 class="text-3xl font-bold mb-4 text-[#8C2D19]">Comparative Terroir Analysis</h2>
+                     <p class="mb-6 text-gray-700 leading-relaxed">
+                        Explore the diverse terroirs of New South Wales by selecting a zone below. This section provides a detailed breakdown of each GI's unique geology, topography, and climate. The interactive chart visualizes key 30-year climate data—Growing Degree Days (GDD) and average annual precipitation—allowing for a direct comparison of the viticultural conditions that define the wine styles of each zone.
+                    </p>
+                    <div id="zone-selector" class="flex flex-wrap justify-center gap-2 mb-8">
+                    </div>
+                    <div class="grid lg:grid-cols-2 gap-8 items-center">
+                        <div id="zone-info" class="text-gray-700">
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="climateChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Grapes & Vineyards Section -->
+            <section id="grapes" class="content-section">
+                <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                    <h2 class="text-3xl font-bold mb-4 text-[#8C2D19]">Viticulture in NSW</h2>
+                    <p class="mb-6 text-gray-700 leading-relaxed">
+                       This section details the primary grape varieties that form the backbone of the New South Wales wine industry. From the iconic Shiraz and Semillon to other significant plantings, we explore their characteristics and organoleptic profiles. Additionally, we cover the legal requirements and common practices in vineyard management, including planting densities, yields, and training systems that are adapted to the state's varied climates.
+                    </p>
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Primary Grape Varieties</h3>
+                            <div class="space-y-4">
+                                <div class="p-4 bg-stone-50 rounded-md">
+                                    <h4 class="font-bold">Shiraz (Syrah)</h4>
+                                    <p class="text-gray-600">Australia's signature red grape. In the warmer Hunter Valley, it produces a unique medium-bodied, savory, earthy style. In cooler climates like Canberra District, it is more peppery and elegant. Organoleptics: Black cherry, plum, blackberry, black pepper, leather, and earth.</p>
+                                </div>
+                                <div class="p-4 bg-stone-50 rounded-md">
+                                    <h4 class="font-bold">Semillon</h4>
+                                    <p class="text-gray-600">The star of the Hunter Valley, where it is picked early to produce a low-alcohol dry white that is famously capable of aging for decades, developing complex toast, honey, and nutty notes. Organoleptics: (Young) Lemon, grass, lanolin; (Aged) Toasted brioche, honey, lanolin, lime curd.</p>
+                                </div>
+                                 <div class="p-4 bg-stone-50 rounded-md">
+                                    <h4 class="font-bold">Chardonnay</h4>
+                                    <p class="text-gray-600">Widely planted and produced in a range of styles. Warmer regions like the Hunter produce peachy, melon-flavored wines, while cooler sites in Tumbarumba and Orange yield wines with higher acidity and citrus/stone fruit character.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Vineyard Management</h3>
+                             <p class="mb-4 text-gray-600">Legal requirements for planting density are not strictly mandated by GI, but are rather driven by climate, soil, and desired wine style. Densities range from 1,800 vines/ha in warmer, irrigated sites to over 4,000 vines/ha in some cooler, high-quality vineyards. Yields are also not legally restricted but are managed by growers for quality.</p>
+                             <h4 class="font-semibold mt-4 mb-2">Common Practices:</h4>
+                             <ul class="list-disc list-inside text-gray-600 space-y-2">
+                                <li><strong>Vine Training:</strong> Vertical Shoot Positioning (VSP) is the most common system, especially for premium varieties, as it allows for good canopy management. Older vineyards in the Hunter may feature minimal pruning or sprawl.</li>
+                                <li><strong>Irrigation:</strong> While some old, dry-farmed vineyards exist, irrigation (typically drip) is common and legally permitted, especially in the warmer inland regions, to mitigate drought stress.</li>
+                             </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Winemaking Section -->
+            <section id="winemaking" class="content-section">
+                 <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                    <h2 class="text-3xl font-bold mb-4 text-[#8C2D19]">Appellation Law & Winemaking</h2>
+                    <p class="mb-6 text-gray-700 leading-relaxed">
+                        Australia's wine laws, governed by Geographical Indications (GIs), are less prescriptive than their European counterparts. This section outlines the legally defined winemaking areas of NSW and the general rules that apply. We'll examine the spectrum of winemaking philosophies, from traditional to modern, particularly as they apply to the state's signature wine styles, and touch upon any regulations for specialty wines.
+                    </p>
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Legal Requirements</h3>
+                            <p class="text-gray-600 mb-4">The "Label Integrity Program" is the cornerstone of Australian wine law. For a wine to claim a specific GI (e.g., Hunter Valley), at least 85% of the grapes must come from that region. The same 85% rule applies for vintage and variety claims.</p>
+                             <ul class="list-disc list-inside text-gray-600 space-y-2">
+                                <li><strong>Alcohol:</strong> Minimum alcohol levels are not strictly defined by region, but by general Australian food standards. Most table wines fall between 10-15% ABV.</li>
+                                <li><strong>Aging:</strong> There are no mandated aging requirements (e.g., Riserva) in NSW law. Producer reputation and house style dictate aging protocols.</li>
+                                <li><strong>Additives:</strong> Acidification is common and permitted, especially in warmer regions, to ensure balance. Chaptalization is illegal in Australia; grape concentrate can be used to increase sugar levels if necessary, but this is rare in quality winemaking.</li>
+                            </ul>
+                        </div>
+                         <div>
+                            <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Vinification Spectrum</h3>
+                            <p class="text-gray-600 mb-4">NSW winemaking showcases a blend of tradition and innovation.</p>
+                            <h4 class="font-semibold mt-4 mb-2">Hunter Semillon (Traditionalist Benchmark):</h4>
+                             <p class="text-gray-600">Early harvest, gentle pressing, fermentation in stainless steel with neutral yeasts, no malolactic fermentation, and no oak. The goal is to preserve pristine fruit and acidity for long-term aging.</p>
+                            <h4 class="font-semibold mt-4 mb-2">Shiraz (Modernist vs. Traditionalist):</h4>
+                             <p class="text-gray-600"><strong>Traditional:</strong> Fermentation in open-top concrete or large wooden vats, use of older, large-format oak for maturation to express savory, earthy notes. <strong>Modern:</strong> Temperature-controlled stainless steel fermenters, smaller new French or American oak barrels for a plusher, fruit-forward style.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Cuisine Section -->
+            <section id="cuisine" class="content-section">
+                 <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                    <h2 class="text-3xl font-bold mb-4 text-[#8C2D19]">Gastronomic Culture</h2>
+                     <p class="mb-6 text-gray-700 leading-relaxed">
+                        The food and wine culture of New South Wales is rich and diverse, reflecting its agricultural bounty and world-class culinary scene. This section highlights iconic local dishes, key ingredients from the land and sea, and classic pairings that showcase the synergy between the region's food and wine. We also explore other notable beverages that contribute to the state's vibrant gastronomic identity.
+                    </p>
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Iconic Dishes & Pairings</h3>
+                            <div class="space-y-4">
+                                <div class="p-4 bg-stone-50 rounded-md">
+                                    <h4 class="font-bold">Sydney Rock Oysters</h4>
+                                    <p class="text-gray-600"><strong>Pairing:</strong> A classic match with young, unoaked Hunter Valley Semillon. The wine's crisp acidity and citrus notes cut through the oyster's brininess.</p>
+                                </div>
+                                <div class="p-4 bg-stone-50 rounded-md">
+                                    <h4 class="font-bold">Barbecued Lamb Chops</h4>
+                                    <p class="text-gray-600"><strong>Pairing:</strong> A robust, fruit-driven Shiraz from Mudgee or a savory, earthy style from the Hunter Valley.</p>
+                                </div>
+                                <div class="p-4 bg-stone-50 rounded-md">
+                                    <h4 class="font-bold">Fresh Seafood (e.g., Barramundi)</h4>
+                                    <p class="text-gray-600"><strong>Pairing:</strong> A crisp Chardonnay from a cooler region like Tumbarumba or Orange, or a dry Rosé.</p>
+                                </div>
+                                <div class="p-4 bg-stone-50 rounded-md">
+                                    <h4 class="font-bold">Kangaroo Steak</h4>
+                                    <p class="text-gray-600"><strong>Pairing:</strong> A medium-bodied Cabernet Sauvignon from Orange or the Central Ranges to match the lean, gamey meat.</p>
+                                </div>
+                                <div class="p-4 bg-stone-50 rounded-md">
+                                    <h4 class="font-bold">Local Artisan Cheeses</h4>
+                                    <p class="text-gray-600"><strong>Pairing:</strong> An aged Hunter Semillon pairs beautifully with hard, nutty cheeses, while a fortified wine works well with blue cheese.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Other Notable Beverages</h3>
+                            <p class="text-gray-600 mb-4">Beyond wine, NSW has a thriving beverage scene.</p>
+                            <ul class="list-disc list-inside text-gray-600 space-y-2">
+                                <li><strong>Craft Beer:</strong> Sydney and regional hubs have a booming craft beer industry, with breweries like Young Henrys and Stone & Wood (from Northern Rivers) gaining national acclaim.</li>
+                                <li><strong>Spirits:</strong> A growing number of distilleries are producing world-class gin, vodka, and whiskey, often using native Australian botanicals. Archie Rose Distilling Co. in Sydney is a notable example.</li>
+                                <li><strong>Cider:</strong> The cool climate of the Orange region is ideal for apple growing, leading to a burgeoning craft cider industry.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Vintages & Producers Section -->
+            <section id="vintages" class="content-section">
+                <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                    <h2 class="text-3xl font-bold mb-4 text-[#8C2D19]">Vintages & Producers</h2>
+                    <p class="mb-6 text-gray-700 leading-relaxed">
+                        This section provides a critical and market context for NSW wines. The 20-year vintage chart synthesizes critical opinion, grouping years by climatic character to help understand stylistic shifts. Use the filters to explore different types of vintages. Following the chart is a curated hierarchy of producers, identifying the 'Iconic' estates, 'Value Champions', and 'Rising Stars' that define the region's market landscape.
+                    </p>
+                    <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">20-Year Vintage Chart (2005-2024)</h3>
+                    <div id="vintage-filter" class="flex flex-wrap justify-center gap-2 my-4">
+                        <button class="vintage-filter-button active px-4 py-1 rounded-full border text-sm" data-filter="all">All</button>
+                        <button class="vintage-filter-button px-4 py-1 rounded-full border text-sm" data-filter="Excellent">Excellent</button>
+                        <button class="vintage-filter-button px-4 py-1 rounded-full border text-sm" data-filter="Good">Good</button>
+                        <button class="vintage-filter-button px-4 py-1 rounded-full border text-sm" data-filter="Challenging">Challenging</button>
+                    </div>
+                    <div id="vintage-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    </div>
+                     <h3 class="text-2xl font-semibold mt-10 mb-3 text-[#A67B5B]">Producer Hierarchy</h3>
+                    <div class="grid md:grid-cols-3 gap-6">
+                        <div class="bg-stone-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-lg text-center mb-2">Iconic Producers</h4>
+                            <ul class="list-disc list-inside text-gray-600"><li>Tyrrell's Wines</li><li>Brokenwood</li><li>Mount Pleasant</li><li>Clonakilla (Canberra)</li></ul>
+                        </div>
+                        <div class="bg-stone-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-lg text-center mb-2">Value Champions</h4>
+                            <ul class="list-disc list-inside text-gray-600"><li>De Bortoli</li><li>McWilliam's</li><li>Logan Wines</li><li>Audrey Wilkinson</li></ul>
+                        </div>
+                        <div class="bg-stone-50 p-4 rounded-lg">
+                            <h4 class="font-bold text-lg text-center mb-2">Rising Stars</h4>
+                            <ul class="list-disc list-inside text-gray-600"><li>Vinden Estate</li><li>Usher Tinkler</li><li>Swinging Bridge</li><li>See Saw Wine</li></ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Lexicon & Law Section -->
+            <section id="lexicon" class="content-section">
+                <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                    <h2 class="text-3xl font-bold mb-4 text-[#8C2D19]">Classification & Lexicon</h2>
+                    <p class="mb-6 text-gray-700 leading-relaxed">
+                        To fully understand Australian wine, it's essential to grasp its legal framework and specific terminology. This section outlines the national quality pyramid, from the broad 'South-Eastern Australia' superzone down to specific regional GIs. It also provides a comprehensive hierarchical map of all official geographic designations within NSW and a glossary of key region-specific terms.
+                    </p>
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Australian Classification Pyramid</h3>
+                            <ul class="space-y-2">
+                                <li class="p-3 bg-stone-50 rounded-md"><strong>Super Zone:</strong> Broadest appellation (e.g., South-Eastern Australia).</li>
+                                <li class="p-3 bg-stone-100 rounded-md"><strong>State:</strong> e.g., New South Wales.</li>
+                                <li class="p-3 bg-stone-50 rounded-md"><strong>Zone:</strong> A large area made up of regions (e.g., Hunter Valley Zone).</li>
+                                <li class="p-3 bg-stone-100 rounded-md"><strong>Region:</strong> A smaller area with distinct qualities (e.g., Hunter).</li>
+                                <li class="p-3 bg-stone-50 rounded-md"><strong>Sub-Region:</strong> An even smaller, more specific area (e.g., Broke Fordwich).</li>
+                            </ul>
+                        </div>
+                        <div>
+                             <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">NSW Appellation Hierarchy</h3>
+                             <p class="text-gray-600 mb-4">New South Wales is a state GI. Within it are several zones, which are further divided into regions. Not all regions fall within a zone.</p>
+                             <ul class="list-disc list-inside text-gray-600 space-y-1">
+                                <li><strong>Hunter Valley Zone</strong>
+                                    <ul class="list-['-_'] list-inside ml-4"><li>Hunter Region -> Broke Fordwich Sub-Region</li></ul>
+                                </li>
+                                <li><strong>Central Ranges Zone</strong>
+                                    <ul class="list-['-_'] list-inside ml-4"><li>Orange Region</li><li>Mudgee Region</li><li>Cowra Region</li></ul>
+                                </li>
+                                 <li><strong>Southern New South Wales Zone</strong>
+                                    <ul class="list-['-_'] list-inside ml-4"><li>Canberra District</li><li>Gundagai</li><li>Hilltops</li><li>Tumbarumba</li></ul>
+                                 </li>
+                                 <li><strong>Other Zones:</strong> Big Rivers, Northern Rivers, South Coast, Western Plains, Northern Slopes.</li>
+                             </ul>
+                        </div>
+                    </div>
+                     <div class="mt-8">
+                        <h3 class="text-2xl font-semibold mb-3 text-[#A67B5B]">Regional Lexicon</h3>
+                        <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                            <div class="bg-stone-50 p-3 rounded-md">
+                                <dt class="font-bold">GI (Geographical Indication)</dt>
+                                <dd class="text-gray-600">A legally defined wine region, protecting its name and origin.</dd>
+                            </div>
+                            <div class="bg-stone-50 p-3 rounded-md">
+                                <dt class="font-bold">LIP (Label Integrity Program)</dt>
+                                <dd class="text-gray-600">The system that audits and enforces the 85% rule for region, variety, and vintage claims.</dd>
+                            </div>
+                            <div class="bg-stone-50 p-3 rounded-md">
+                                <dt class="font-bold">Old Vines</dt>
+                                <dd class="text-gray-600">Not a legal term, but used to denote vineyards of significant age (often 50-100+ years), particularly for Shiraz and Semillon in the Hunter.</dd>
+                            </div>
+                             <div class="bg-stone-50 p-3 rounded-md">
+                                <dt class="font-bold">Dry-grown</dt>
+                                <dd class="text-gray-600">Refers to vineyards that are not irrigated, relying solely on rainfall. Often associated with higher quality and concentration.</dd>
+                            </div>
+                        </dl>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const tabs = document.querySelectorAll('.nav-button');
+            const contentSections = document.querySelectorAll('.content-section');
+            const zoneSelector = document.getElementById('zone-selector');
+            const zoneInfo = document.getElementById('zone-info');
+            const climateChartCanvas = document.getElementById('climateChart').getContext('2d');
+            let climateChart;
+
+            const zonesData = {
+                "Hunter Valley": {
+                    geology: "Primarily ancient alluvial flats (sandy loams) and heavier, cracking clays (vertosols). Red volcanic clays on higher slopes.",
+                    topography: "Low-lying, rolling hills with elevations from 50-150m. Bounded by the Brokenback Range.",
+                    gdd: 1550,
+                    precipitation: 750,
+                    risks: "High humidity during harvest leading to botrytis, vintage variation due to rain, heatwaves."
+                },
+                "Central Ranges": {
+                    geology: "Diverse, including granite, quartz, basalt, and limestone-rich clays. Orange GI is defined by its elevation and basalt soils.",
+                    topography: "High elevation region (600-1100m). Characterized by elevated plateaus and mountain slopes.",
+                    gdd: 1250,
+                    precipitation: 800,
+                    risks: "Spring frosts, hail, cold snaps during flowering."
+                },
+                "Southern New South Wales": {
+                    geology: "Ancient, weathered granite and shale base soils. Canberra District has iron-rich volcanic soils; Tumbarumba is on decomposed granite.",
+                    topography: "Cool-climate, continental region. Elevations from 300-800m. Undulating hills and slopes.",
+                    gdd: 1150,
+                    precipitation: 630,
+                    risks: "Severe spring frosts, drought, vintage variation."
+                },
+                "Northern Slopes": {
+                    geology: "Fertile basalt-derived volcanic soils and some granite.",
+                    topography: "Western slopes of the Great Dividing Range, with vineyards typically between 450-700m.",
+                    gdd: 1700,
+                    precipitation: 650,
+                    risks: "Summer heat, drought, hail."
+                },
+                "Northern Rivers": {
+                    geology: "Rich, red volcanic soils (krasnozems) from the erosion of the Tweed Volcano.",
+                    topography: "Sub-tropical, coastal region with high rainfall and humidity. Low elevation.",
+                    gdd: 2000,
+                    precipitation: 1600,
+                    risks: "Fungal diseases (downy/powdery mildew), excessive rain during vintage, high humidity."
+                },
+                "South Coast": {
+                    geology: "Sandstone, shale, and granite-based soils. Generally lower fertility.",
+                    topography: "Coastal maritime climate with rolling hills and sea breezes. Low elevation.",
+                    gdd: 1400,
+                    precipitation: 1000,
+                    risks: "High humidity, fungal diseases, vintage rain."
+                },
+                "Big Rivers": {
+                    geology: "Highly fertile, deep alluvial soils of the Murray-Darling river system. Red-brown earths.",
+                    topography: "Flat, vast inland plains at low elevation. Warm, irrigated region.",
+                    gdd: 2200,
+                    precipitation: 400,
+                    risks: "Extreme summer heat, water availability (drought), salinity."
+                },
+                "Western Plains": {
+                    geology: "Rich, red alluvial soils.",
+                    topography: "Hot, dry inland region with low elevation plains.",
+                    gdd: 2300,
+                    precipitation: 450,
+                    risks: "Extreme heat, drought, reliance on irrigation."
+                }
+            };
+            
+            const vintagesData = [
+                { year: 2024, rating: 'Good', type: 'Good', note: 'Balanced year with moderate yields and good quality.' },
+                { year: 2023, rating: 'Good', type: 'Good', note: 'Cooler, later vintage. Excellent for aromatic whites.' },
+                { year: 2022, rating: 'Challenging', type: 'Challenging', note: 'Wet La Niña year. Disease pressure was high.' },
+                { year: 2021, rating: 'Excellent', type: 'Good', note: 'Outstanding quality across most regions. Mild and long growing season.' },
+                { year: 2020, rating: 'Challenging', type: 'Challenging', note: 'Severe drought and bushfires impacted many regions.' },
+                { year: 2019, rating: 'Good', type: 'Excellent', note: 'Hot, dry year. Low yields but concentrated, powerful reds.' },
+                { year: 2018, rating: 'Excellent', type: 'Excellent', note: 'Warm and dry. A classic, high-quality vintage for reds and whites.' },
+                { year: 2017, rating: 'Good', type: 'Good', note: 'Cooler and wetter than average, elegant wines.' },
+                { year: 2016, rating: 'Challenging', type: 'Challenging', note: 'A wet vintage in the Hunter, challenging elsewhere.' },
+                { year: 2015, rating: 'Good', type: 'Good', note: 'A solid vintage with average conditions.' },
+                { year: 2014, rating: 'Excellent', type: 'Excellent', note: 'Benchmark Hunter vintage for Semillon and Shiraz.' },
+                { year: 2013, rating: 'Good', type: 'Good', note: 'Warm and dry, producing ripe styles.' },
+                { year: 2012, rating: 'Challenging', type: 'Challenging', note: 'Very wet year, significant disease pressure.' },
+                { year: 2011, rating: 'Good', type: 'Good', note: 'Cooler year leading to elegant, high-acid wines.' },
+                { year: 2010, rating: 'Good', type: 'Good', note: 'Dry and consistent growing season.' },
+                { year: 2009, rating: 'Excellent', type: 'Excellent', note: 'Warm, dry year resulting in ripe and concentrated wines.' },
+                { year: 2008, rating: 'Challenging', type: 'Challenging', note: 'Wet conditions made for a difficult harvest.' },
+                { year: 2007, rating: 'Excellent', type: 'Excellent', note: 'Drought year with low yields but exceptional quality.' },
+                { year: 2006, rating: 'Good', type: 'Good', note: 'A classic, balanced Hunter vintage.' },
+                { year: 2005, rating: 'Excellent', type: 'Excellent', note: 'Warm year, produced powerful and age-worthy reds.' }
+            ];
+
+            function switchTab(tabName) {
+                tabs.forEach(tab => {
+                    tab.classList.toggle('active', tab.dataset.tab === tabName);
+                });
+                contentSections.forEach(section => {
+                    section.classList.toggle('active', section.id === tabName);
+                });
+            }
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+            });
+            
+            function updateZoneContent(zoneName) {
+                const data = zonesData[zoneName];
+                if (!data) return;
+
+                zoneInfo.innerHTML = `
+                    <h3 class="text-2xl font-bold mb-3 text-[#A67B5B]">${zoneName}</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <h4 class="font-semibold text-lg">Geology:</h4>
+                            <p>${data.geology}</p>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-lg">Topography:</h4>
+                            <p>${data.topography}</p>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-lg">Top Viticultural Risks:</h4>
+                            <p>${data.risks}</p>
+                        </div>
+                    </div>
+                `;
+                updateClimateChart(zoneName);
+                
+                document.querySelectorAll('.zone-button').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.zone === zoneName);
+                });
+            }
+            
+            function initZones() {
+                Object.keys(zonesData).forEach(zoneName => {
+                    const button = document.createElement('button');
+                    button.textContent = zoneName;
+                    button.dataset.zone = zoneName;
+                    button.className = "zone-button text-sm sm:text-base border border-gray-300 py-2 px-4 rounded-full transition hover:bg-stone-100";
+                    button.addEventListener('click', () => updateZoneContent(zoneName));
+                    zoneSelector.appendChild(button);
+                });
+                const firstZone = Object.keys(zonesData)[0];
+                updateZoneContent(firstZone);
+            }
+
+            function updateClimateChart(selectedZone) {
+                const chartData = {
+                    labels: ['Growing Degree Days (GDD)', 'Precipitation (mm)'],
+                    datasets: [{
+                        label: selectedZone,
+                        data: [zonesData[selectedZone].gdd, zonesData[selectedZone].precipitation],
+                        backgroundColor: ['rgba(140, 45, 25, 0.6)', 'rgba(166, 123, 91, 0.6)'],
+                        borderColor: ['#8C2D19', '#A67B5B'],
+                        borderWidth: 1
+                    }]
+                };
+
+                if (climateChart) {
+                    climateChart.data = chartData;
+                    climateChart.options.plugins.title.text = `Climate Data for ${selectedZone}`;
+                    climateChart.update();
+                } else {
+                    climateChart = new Chart(climateChartCanvas, {
+                        type: 'bar',
+                        data: chartData,
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                title: {
+                                    display: true,
+                                    text: `Climate Data for ${selectedZone}`,
+                                    font: { size: 18 }
+                                },
+                                legend: {
+                                    display: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    title: {
+                                        display: true,
+                                        text: 'Value'
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+            
+            function renderVintages(filter = 'all') {
+                const vintageGrid = document.getElementById('vintage-grid');
+                vintageGrid.innerHTML = '';
+                const filteredVintages = filter === 'all' 
+                    ? vintagesData 
+                    : vintagesData.filter(v => v.rating === filter);
+
+                filteredVintages.forEach(v => {
+                    let ratingColor = '';
+                    if (v.rating === 'Excellent') ratingColor = 'bg-green-100 text-green-800';
+                    else if (v.rating === 'Good') ratingColor = 'bg-blue-100 text-blue-800';
+                    else ratingColor = 'bg-red-100 text-red-800';
+
+                    const vintageCard = `
+                        <div class="vintage-card p-4 rounded-lg shadow border border-gray-200 bg-stone-50" data-type="${v.type}">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="font-bold text-lg">${v.year}</h4>
+                                <span class="text-xs font-semibold px-2 py-1 rounded-full ${ratingColor}">${v.rating}</span>
+                            </div>
+                            <p class="text-sm text-gray-600">${v.note}</p>
+                        </div>
+                    `;
+                    vintageGrid.innerHTML += vintageCard;
+                });
+            }
+
+            function initVintages() {
+                renderVintages();
+                const filterButtons = document.querySelectorAll('.vintage-filter-button');
+                filterButtons.forEach(button => {
+                    button.addEventListener('click', () => {
+                        filterButtons.forEach(btn => btn.classList.remove('active'));
+                        button.classList.add('active');
+                        renderVintages(button.dataset.filter);
+                    });
+                });
+            }
+
+            initZones();
+            initVintages();
+        });
+    </script>
+</body>
+</html>
